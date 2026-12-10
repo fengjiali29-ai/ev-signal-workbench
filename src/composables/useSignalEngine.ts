@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, toRaw } from 'vue'
 import type { AnalysisConfig, AnalysisResult, ParsedDataset } from '../types/signal'
 import { parseCSVWithAudit } from '../utils/csvParser'
 import { runSignalPipeline } from '../utils/signalProcessing'
@@ -53,7 +53,12 @@ export function useSignalEngine() {
         resolve: resolve as (value: unknown) => void,
         reject,
       })
-      worker!.postMessage({ ...request, id })
+      try {
+        worker!.postMessage({ ...request, id })
+      } catch (err) {
+        pending.delete(id)
+        reject(err instanceof Error ? err : new Error(String(err)))
+      }
     })
   }
 
@@ -76,13 +81,16 @@ export function useSignalEngine() {
   ): Promise<AnalysisResult> {
     isComputing.value = true
     try {
+      const plainX = toRaw(xValues)
+      const plainSeries = toRaw(series)
+      const plainConfig = { ...toRaw(config) }
       if (worker && usingWorker.value) {
         return await send<AnalysisResult>({
           type: 'analyze',
-          payload: { xValues, series, config },
+          payload: { xValues: plainX, series: plainSeries, config: plainConfig },
         })
       }
-      return runSignalPipeline(xValues, series, config)
+      return runSignalPipeline(plainX, plainSeries, plainConfig)
     } finally {
       isComputing.value = false
     }

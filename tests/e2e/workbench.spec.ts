@@ -42,7 +42,7 @@ test.describe('EV Signal Workbench E2E', () => {
     })
 
     await page.locator('#tab-qa').click()
-    await expect(page.getByTestId('qa-panel')).toContainText('缺失')
+    await expect(page.getByTestId('qa-panel')).toContainText('空值')
     const scoreText = await page.getByTestId('kpi-qa-score').textContent()
     expect(Number(scoreText)).toBeLessThan(85)
   })

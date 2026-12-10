@@ -7,7 +7,7 @@ import {
   Sun,
   Upload,
 } from 'lucide-vue-next'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import HistogramChart from './components/HistogramChart.vue'
 import SpectrumChart from './components/SpectrumChart.vue'
 import TimeSeriesChart from './components/TimeSeriesChart.vue'
@@ -24,8 +24,8 @@ const isDragging = ref(false)
 const errorMsg = ref<string | null>(null)
 const renderLatencyMs = ref<number>(0)
 
-const dataset = ref<ParsedDataset | null>(null)
-const analysis = ref<AnalysisResult | null>(null)
+const dataset = shallowRef<ParsedDataset | null>(null)
+const analysis = shallowRef<AnalysisResult | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const config = reactive<AnalysisConfig>({
