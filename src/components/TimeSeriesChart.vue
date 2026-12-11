@@ -6,6 +6,8 @@ import type { AnomalyPoint, Point2D } from '../types/signal'
 const props = defineProps<{
   rawPoints: Point2D[]
   smoothedPoints: Point2D[]
+  overlayPoints: Point2D[]
+  overlayName?: string
   anomalies: AnomalyPoint[]
   xLabel: string
   channelName: string
@@ -33,6 +35,7 @@ function renderChart() {
 
   const rawColor = getCssVar('--chart-raw', '#0284c7')
   const smoothColor = getCssVar('--chart-smooth', '#0f766e')
+  const overlayColor = getCssVar('--chart-overlay', '#d97706')
   const anomalyColor = getCssVar('--chart-anomaly', '#dc2626')
   const gridColor = getCssVar('--chart-grid', '#e2e8f0')
   const axisColor = getCssVar('--chart-axis', '#64748b')
@@ -41,7 +44,94 @@ function renderChart() {
 
   const rawData = props.rawPoints.map((p) => [p.x, p.y])
   const smoothData = props.showSmoothed ? props.smoothedPoints.map((p) => [p.x, p.y]) : []
+  const overlayData = props.overlayPoints.map((p) => [p.x, p.y])
+  const hasOverlay = Boolean(props.overlayName && overlayData.length > 0)
   const anomalyData = props.anomalies.map((a) => [a.x, a.y, a.zScore])
+
+  // Decide whether overlay shares the same Y scale (e.g. SOH labels vs SOH estimations)
+  let useDualYAxis = false
+  if (hasOverlay && props.rawPoints.length > 0) {
+    const pMin = Math.min(...props.rawPoints.map((p) => p.y))
+    const pMax = Math.max(...props.rawPoints.map((p) => p.y))
+    const oMin = Math.min(...props.overlayPoints.map((p) => p.y))
+    const oMax = Math.max(...props.overlayPoints.map((p) => p.y))
+    const pSpan = Math.max(1e-6, pMax - pMin)
+    const oSpan = Math.max(1e-6, oMax - oMin)
+    const ratio = Math.max(pSpan / oSpan, oSpan / pSpan)
+    const disjoint = oMax < pMin || oMin > pMax
+    useDualYAxis = ratio > 3 || disjoint
+  }
+
+  const yAxes: echarts.YAXisComponentOption[] = [
+    {
+      type: 'value',
+      name: props.channelName,
+      nameTextStyle: { color: axisColor, fontSize: 11 },
+      scale: true,
+      axisLine: { show: false },
+      axisLabel: { color: axisColor, fontSize: 11 },
+      splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
+    },
+  ]
+
+  if (hasOverlay && useDualYAxis) {
+    yAxes.push({
+      type: 'value',
+      name: props.overlayName,
+      nameTextStyle: { color: overlayColor, fontSize: 11 },
+      scale: true,
+      axisLine: { show: false },
+      axisLabel: { color: overlayColor, fontSize: 11 },
+      splitLine: { show: false },
+    })
+  }
+
+  const seriesList: echarts.SeriesOption[] = [
+    {
+      name: props.channelName || '原始采样',
+      type: 'line',
+      yAxisIndex: 0,
+      showSymbol: false,
+      lineStyle: {
+        width: props.showSmoothed ? 1.2 : 1.7,
+        color: rawColor,
+        opacity: props.showSmoothed ? 0.55 : 0.92,
+      },
+      data: rawData,
+    },
+  ]
+
+  if (props.showSmoothed) {
+    seriesList.push({
+      name: '滤波平滑',
+      type: 'line',
+      yAxisIndex: 0,
+      showSymbol: false,
+      lineStyle: { width: 2.1, color: smoothColor },
+      data: smoothData,
+    })
+  }
+
+  if (hasOverlay) {
+    seriesList.push({
+      name: props.overlayName!,
+      type: 'line',
+      yAxisIndex: useDualYAxis ? 1 : 0,
+      showSymbol: false,
+      lineStyle: { width: 1.7, color: overlayColor, type: useDualYAxis ? 'solid' : 'dashed' },
+      data: overlayData,
+    })
+  }
+
+  seriesList.push({
+    name: '异常毛刺',
+    type: 'scatter',
+    yAxisIndex: 0,
+    symbolSize: 7,
+    itemStyle: { color: anomalyColor },
+    data: anomalyData,
+    z: 5,
+  })
 
   const option: echarts.EChartsOption = {
     animation: false,
@@ -53,71 +143,34 @@ function renderChart() {
       axisPointer: { type: 'cross' },
     },
     grid: {
-      top: 18,
-      right: 24,
-      bottom: 62,
-      left: 62,
+      top: 30,
+      right: hasOverlay && useDualYAxis ? 62 : 22,
+      bottom: 76,
+      left: 60,
     },
     xAxis: {
       type: 'value',
       name: props.xLabel,
       nameLocation: 'middle',
-      nameGap: 26,
+      nameGap: 22,
+      nameTextStyle: { color: axisColor, fontSize: 11 },
       scale: true,
       axisLine: { lineStyle: { color: gridColor } },
       axisLabel: { color: axisColor, fontSize: 11 },
       splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
     },
-    yAxis: {
-      type: 'value',
-      name: props.channelName,
-      scale: true,
-      axisLine: { show: false },
-      axisLabel: { color: axisColor, fontSize: 11 },
-      splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
-    },
+    yAxis: yAxes,
     dataZoom: [
       { type: 'inside', xAxisIndex: 0 },
       {
         type: 'slider',
         xAxisIndex: 0,
-        height: 20,
-        bottom: 8,
+        height: 18,
+        bottom: 6,
         borderColor: gridColor,
       },
     ],
-    series: [
-      {
-        name: '原始采样',
-        type: 'line',
-        showSymbol: false,
-        lineStyle: {
-          width: props.showSmoothed ? 1.2 : 1.7,
-          color: rawColor,
-          opacity: props.showSmoothed ? 0.55 : 0.92,
-        },
-        data: rawData,
-      },
-      ...(props.showSmoothed
-        ? [
-            {
-              name: '滤波平滑',
-              type: 'line' as const,
-              showSymbol: false,
-              lineStyle: { width: 2.2, color: smoothColor },
-              data: smoothData,
-            },
-          ]
-        : []),
-      {
-        name: '异常毛刺',
-        type: 'scatter',
-        symbolSize: 7,
-        itemStyle: { color: anomalyColor },
-        data: anomalyData,
-        z: 5,
-      },
-    ],
+    series: seriesList,
   }
 
   chart.setOption(option, true)
@@ -136,6 +189,8 @@ watch(
   () => [
     props.rawPoints,
     props.smoothedPoints,
+    props.overlayPoints,
+    props.overlayName,
     props.anomalies,
     props.showSmoothed,
     props.darkTheme,

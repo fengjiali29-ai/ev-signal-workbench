@@ -24,6 +24,7 @@
 
   --chart-raw: #0284c7;
   --chart-smooth: #0f766e;
+  --chart-overlay: #d97706;
   --chart-anomaly: #dc2626;
   --chart-grid: #e2e8f0;
   --chart-axis: #64748b;
@@ -64,6 +65,7 @@
 
   --chart-raw: #38bdf8;
   --chart-smooth: #2dd4bf;
+  --chart-overlay: #fbbf24;
   --chart-anomaly: #f87171;
   --chart-grid: #223044;
   --chart-axis: #94a3b8;
@@ -115,8 +117,8 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 24px;
+  gap: 14px;
+  padding: 9px 20px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -124,12 +126,12 @@ select {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--radius-sm);
   background: var(--accent-primary);
   color: #ffffff;
@@ -140,7 +142,7 @@ select {
 
 .brand-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -148,14 +150,14 @@ select {
 
 .brand-sub {
   margin: 0;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -163,9 +165,9 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 4px 9px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   background: var(--bg-subtle);
   color: var(--text-secondary);
@@ -177,13 +179,13 @@ select {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  height: 31px;
+  padding: 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -209,10 +211,10 @@ select {
 .workspace-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
-  gap: 20px;
-  padding: 20px 24px 28px;
-  max-width: 1680px;
+  grid-template-columns: 292px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 18px 22px;
+  max-width: 1720px;
   width: 100%;
   margin: 0 auto;
 }
@@ -221,7 +223,7 @@ select {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .panel {
@@ -229,7 +231,21 @@ select {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  padding: 16px;
+  padding: 12px 14px;
+}
+
+.comparison-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .panel-header {

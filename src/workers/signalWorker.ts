@@ -7,7 +7,12 @@ export type WorkerRequest =
   | {
       id: number
       type: 'analyze'
-      payload: { xValues: number[]; series: number[]; config: AnalysisConfig }
+      payload: {
+        xValues: number[]
+        series: number[]
+        overlaySeries?: number[]
+        config: AnalysisConfig
+      }
     }
 
 export type WorkerResponse =
@@ -25,7 +30,12 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       return
     }
     if (msg.type === 'analyze') {
-      const result = runSignalPipeline(msg.payload.xValues, msg.payload.series, msg.payload.config)
+      const result = runSignalPipeline(
+        msg.payload.xValues,
+        msg.payload.series,
+        msg.payload.config,
+        msg.payload.overlaySeries,
+      )
       const resp: WorkerResponse = { id: msg.id, ok: true, type: 'analyze', data: result }
       self.postMessage(resp)
       return

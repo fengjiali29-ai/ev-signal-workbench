@@ -11,6 +11,7 @@ export const DATASET_PRESETS: DatasetPreset[] = [
     source: 'csv',
     url: './samples/ev-charge-waveform.csv',
     defaultChannel: 'Voltage',
+    defaultOverlay: 'Current',
   },
   {
     id: 'ev-soh-mileage',
@@ -26,13 +27,14 @@ export const DATASET_PRESETS: DatasetPreset[] = [
   {
     id: 'ev-soh-eval',
     title: '多模态 SOH 预测误差评估集',
-    subtitle: '真实标签 SOH Labels、模型估计值 Estimations 与残差 Error 对比分析',
+    subtitle: '真实标签 SOH Labels 与模型估计值 Estimations 双通道对比（实时 MAE / RMSE / R²）',
     tag: 'Model Eval',
     sampleRateHz: 1,
     xUnit: 'Sample Index',
     source: 'csv',
     url: './samples/ev-soh-eval.csv',
-    defaultChannel: 'error',
+    defaultChannel: 'SOH labels',
+    defaultOverlay: 'SOH estimations',
   },
   {
     id: 'synthetic-100k',

@@ -78,19 +78,26 @@ export function useSignalEngine() {
     xValues: number[],
     series: number[],
     config: AnalysisConfig,
+    overlaySeries?: number[],
   ): Promise<AnalysisResult> {
     isComputing.value = true
     try {
       const plainX = toRaw(xValues)
       const plainSeries = toRaw(series)
+      const plainOverlay = overlaySeries ? toRaw(overlaySeries) : undefined
       const plainConfig = { ...toRaw(config) }
       if (worker && usingWorker.value) {
         return await send<AnalysisResult>({
           type: 'analyze',
-          payload: { xValues: plainX, series: plainSeries, config: plainConfig },
+          payload: {
+            xValues: plainX,
+            series: plainSeries,
+            overlaySeries: plainOverlay,
+            config: plainConfig,
+          },
         })
       }
-      return runSignalPipeline(plainX, plainSeries, plainConfig)
+      return runSignalPipeline(plainX, plainSeries, plainConfig, plainOverlay)
     } finally {
       isComputing.value = false
     }

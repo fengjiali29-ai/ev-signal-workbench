@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateSyntheticBenchmarkDataset } from '../../src/data/datasets'
 import {
+  computeComparisonMetrics,
   computeFFTSpectrum,
   computeStats,
   detectAnomalies,
@@ -9,6 +10,16 @@ import {
 } from '../../src/utils/signalProcessing'
 
 describe('signalProcessing DSP pipeline', () => {
+  it('computes accurate MAE, RMSE, Max Error, and R2 for dual-channel overlay', () => {
+    const labels = [0.95, 0.90, 0.85, 0.80]
+    const preds = [0.94, 0.91, 0.84, 0.81]
+    const metrics = computeComparisonMetrics(labels, preds)
+    expect(metrics).not.toBeNull()
+    expect(metrics!.mae).toBeCloseTo(0.01, 5)
+    expect(metrics!.rmse).toBeCloseTo(0.01, 5)
+    expect(metrics!.maxAbsError).toBeCloseTo(0.01, 5)
+    expect(metrics!.r2).toBeGreaterThan(0.95)
+  })
   it('accurately identifies dominant frequency of a pure sine wave via FFT', () => {
     const fs = 100
     const targetFreq = 12.5

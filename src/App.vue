@@ -30,6 +30,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const config = reactive<AnalysisConfig>({
   channel: '',
+  overlayChannel: '',
   enableLttb: true,
   lttbThreshold: 1500,
   smoothingWindow: 15,
@@ -38,6 +39,9 @@ const config = reactive<AnalysisConfig>({
 })
 
 const showSmoothed = computed(() => config.smoothingWindow > 1)
+const overlayOptions = computed(() =>
+  (dataset.value?.channels ?? []).filter((ch) => ch !== config.channel),
+)
 
 function toggleTheme() {
   darkTheme.value = !darkTheme.value
@@ -48,9 +52,18 @@ async function runAnalysis() {
   if (!dataset.value || !config.channel) return
   const series = dataset.value.series[config.channel]
   if (!series) return
+  const overlaySeries =
+    config.overlayChannel && config.overlayChannel !== config.channel
+      ? dataset.value.series[config.overlayChannel]
+      : undefined
   try {
     errorMsg.value = null
-    analysis.value = await analyzeSignal(dataset.value.xValues, series, { ...config })
+    analysis.value = await analyzeSignal(
+      dataset.value.xValues,
+      series,
+      { ...config },
+      overlaySeries,
+    )
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : String(err)
   }
@@ -66,6 +79,7 @@ async function loadPreset(preset: DatasetPreset) {
       const generated = generateSyntheticBenchmarkDataset(100_000, preset.sampleRateHz)
       dataset.value = generated
       config.channel = preset.defaultChannel ?? generated.channels[0] ?? ''
+      config.overlayChannel = ''
       await runAnalysis()
       return
     }
@@ -82,6 +96,10 @@ async function loadPreset(preset: DatasetPreset) {
       preset.defaultChannel && parsed.channels.includes(preset.defaultChannel)
         ? preset.defaultChannel
         : (parsed.channels[0] ?? '')
+    config.overlayChannel =
+      preset.defaultOverlay && parsed.channels.includes(preset.defaultOverlay)
+        ? preset.defaultOverlay
+        : ''
     await runAnalysis()
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : '加载数据集失败'
@@ -97,6 +115,7 @@ async function handleFile(file: File) {
     dataset.value = parsed
     config.sampleRateHz = 1
     config.channel = parsed.channels[0] ?? ''
+    config.overlayChannel = ''
     await runAnalysis()
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : 'CSV 解析失败'
@@ -126,6 +145,7 @@ function exportReport() {
     generatedAt: new Date().toISOString(),
     dataset: dataset.value.name,
     channel: analysis.value.channel,
+    overlayChannel: analysis.value.overlayChannel || null,
     config: { ...config },
     performance: {
       originalPoints: analysis.value.originalCount,
@@ -135,6 +155,7 @@ function exportReport() {
       chartRenderMs: renderLatencyMs.value,
     },
     stats: analysis.value.stats,
+    comparison: analysis.value.comparison,
     qualityAudit: dataset.value.quality,
     dominantFrequencies: analysis.value.dominantFrequencies,
     anomaliesTop20: analysis.value.anomalies.slice(0, 20),
@@ -152,6 +173,7 @@ function exportReport() {
 watch(
   () => [
     config.channel,
+    config.overlayChannel,
     config.enableLttb,
     config.lttbThreshold,
     config.smoothingWindow,
@@ -266,10 +288,22 @@ onMounted(() => {
 
           <div class="control-group">
             <label for="channel-select" class="control-label">
-              <span>分析信号通道</span>
+              <span>主分析通道</span>
             </label>
             <select id="channel-select" v-model="config.channel" class="select-input">
               <option v-for="ch in dataset?.channels ?? []" :key="ch" :value="ch">
+                {{ ch }}
+              </option>
+            </select>
+          </div>
+
+          <div v-if="overlayOptions.length > 0" class="control-group">
+            <label for="overlay-select" class="control-label">
+              <span>叠加对比通道 (双轴 / 误差评估)</span>
+            </label>
+            <select id="overlay-select" v-model="config.overlayChannel" class="select-input">
+              <option value="">关闭叠加对比</option>
+              <option v-for="ch in overlayOptions" :key="ch" :value="ch">
                 {{ ch }}
               </option>
             </select>
@@ -425,6 +459,7 @@ onMounted(() => {
             <div>
               <h2 class="chart-title">
                 {{ dataset?.name || '正在加载波形...' }} — {{ config.channel }}
+                <template v-if="config.overlayChannel"> vs {{ config.overlayChannel }}</template>
               </h2>
               <div class="chart-meta">
                 支持鼠标滚轮缩放与底部滑块拖拽 ·
@@ -433,10 +468,13 @@ onMounted(() => {
             </div>
             <div class="legend-inline">
               <span>
-                <span class="legend-dot" style="background: var(--chart-raw)" />原始采样
+                <span class="legend-dot" style="background: var(--chart-raw)" />{{ config.channel || '原始采样' }}
               </span>
               <span v-if="showSmoothed">
                 <span class="legend-dot" style="background: var(--chart-smooth)" />平滑滤波
+              </span>
+              <span v-if="config.overlayChannel">
+                <span class="legend-dot" style="background: var(--chart-overlay)" />{{ config.overlayChannel }}
               </span>
               <span>
                 <span class="legend-dot" style="background: var(--chart-anomaly)" />异常点
@@ -444,10 +482,20 @@ onMounted(() => {
             </div>
           </div>
 
+          <div v-if="analysis?.comparison && config.overlayChannel" class="comparison-strip mono" data-testid="comparison-strip">
+            <span><strong>双通道比对</strong> ({{ config.channel }} vs {{ config.overlayChannel }})</span>
+            <span>MAE: <strong>{{ analysis.comparison.mae.toFixed(5) }}</strong></span>
+            <span>RMSE: <strong>{{ analysis.comparison.rmse.toFixed(5) }}</strong></span>
+            <span>Max Err: <strong>{{ analysis.comparison.maxAbsError.toFixed(5) }}</strong></span>
+            <span>R²: <strong>{{ analysis.comparison.r2.toFixed(4) }}</strong></span>
+          </div>
+
           <TimeSeriesChart
             v-if="analysis"
             :raw-points="analysis.rawPoints"
             :smoothed-points="analysis.smoothedPoints"
+            :overlay-points="analysis.overlayPoints"
+            :overlay-name="config.overlayChannel"
             :anomalies="analysis.anomalies"
             :x-label="dataset?.xLabel || 'Sample'"
             :channel-name="config.channel"

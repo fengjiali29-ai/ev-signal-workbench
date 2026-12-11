@@ -63,8 +63,16 @@ export interface ParsedDataset {
   quality: DataQualityReport
 }
 
+export interface ComparisonMetrics {
+  mae: number
+  rmse: number
+  maxAbsError: number
+  r2: number
+}
+
 export interface AnalysisConfig {
   channel: string
+  overlayChannel?: string
   enableLttb: boolean
   lttbThreshold: number
   smoothingWindow: number
@@ -74,12 +82,15 @@ export interface AnalysisConfig {
 
 export interface AnalysisResult {
   channel: string
+  overlayChannel?: string
   originalCount: number
   renderedCount: number
   compressionRatio: number
   processTimeMs: number
   rawPoints: Point2D[]
   smoothedPoints: Point2D[]
+  overlayPoints: Point2D[]
+  comparison: ComparisonMetrics | null
   anomalies: AnomalyPoint[]
   stats: DescriptiveStats
   spectrum: SpectrumBin[]
@@ -97,4 +108,5 @@ export interface DatasetPreset {
   source: 'csv' | 'synthetic'
   url?: string
   defaultChannel?: string
+  defaultOverlay?: string
 }

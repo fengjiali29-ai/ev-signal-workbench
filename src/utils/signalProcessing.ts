@@ -2,6 +2,7 @@ import type {
   AnalysisConfig,
   AnalysisResult,
   AnomalyPoint,
+  ComparisonMetrics,
   DescriptiveStats,
   HistogramBin,
   Point2D,
@@ -276,6 +277,54 @@ export function computeHistogram(values: number[], binsCount = 24): HistogramBin
 }
 
 /**
+ * Computes regression error metrics (MAE, RMSE, Max Error, R²) between two aligned channels.
+ */
+export function computeComparisonMetrics(
+  primary: number[],
+  secondary: number[],
+): ComparisonMetrics | null {
+  const n = Math.min(primary.length, secondary.length)
+  if (n === 0) return null
+
+  let sumAbs = 0
+  let sumSq = 0
+  let maxAbs = 0
+  let meanY = 0
+  let valid = 0
+
+  for (let i = 0; i < n; i++) {
+    const a = primary[i]
+    const b = secondary[i]
+    if (a !== undefined && b !== undefined && Number.isFinite(a) && Number.isFinite(b)) {
+      meanY += a
+      valid++
+    }
+  }
+  if (valid === 0) return null
+  meanY /= valid
+
+  let ssTot = 0
+  for (let i = 0; i < n; i++) {
+    const a = primary[i]
+    const b = secondary[i]
+    if (a !== undefined && b !== undefined && Number.isFinite(a) && Number.isFinite(b)) {
+      const diff = Math.abs(a - b)
+      sumAbs += diff
+      sumSq += diff * diff
+      if (diff > maxAbs) maxAbs = diff
+      const dy = a - meanY
+      ssTot += dy * dy
+    }
+  }
+
+  const mae = sumAbs / valid
+  const rmse = Math.sqrt(sumSq / valid)
+  const r2 = ssTot > 1e-12 ? 1 - sumSq / ssTot : 0
+
+  return { mae, rmse, maxAbsError: maxAbs, r2 }
+}
+
+/**
  * Full end-to-end DSP analysis pipeline.
  * Runs identically in Web Worker and directly in unit tests.
  */
@@ -283,23 +332,38 @@ export function runSignalPipeline(
   xValues: number[],
   rawSeries: number[],
   config: AnalysisConfig,
+  overlaySeries?: number[],
 ): AnalysisResult {
   const t0 = performance.now()
 
   const validX: number[] = []
   const validY: number[] = []
+  const validOverlayFull: Point2D[] = []
+  const alignedPrimary: number[] = []
+  const alignedOverlay: number[] = []
+
   for (let i = 0; i < rawSeries.length; i++) {
     const x = xValues[i]
     const y = rawSeries[i]
     if (x !== undefined && y !== undefined && Number.isFinite(x) && Number.isFinite(y)) {
       validX.push(x)
       validY.push(y)
+      if (overlaySeries) {
+        const ov = overlaySeries[i]
+        if (ov !== undefined && Number.isFinite(ov)) {
+          validOverlayFull.push({ x, y: ov })
+          alignedPrimary.push(y)
+          alignedOverlay.push(ov)
+        }
+      }
     }
   }
 
   const smoothed = movingAverage(validY, config.smoothingWindow)
   const baselineForAnomaly =
-    config.smoothingWindow > 1 ? smoothed : movingAverage(validY, Math.min(21, Math.max(5, Math.floor(validY.length / 40))))
+    config.smoothingWindow > 1
+      ? smoothed
+      : movingAverage(validY, Math.min(21, Math.max(5, Math.floor(validY.length / 40))))
 
   const anomalies = detectAnomalies(validX, validY, baselineForAnomaly, config.anomalyZThreshold)
   const stats = computeStats(validY)
@@ -319,6 +383,15 @@ export function runSignalPipeline(
   const smoothedPoints = config.enableLttb
     ? downsampleLTTB(smoothedPointsFull, config.lttbThreshold)
     : smoothedPointsFull
+  const overlayPoints =
+    validOverlayFull.length > 0
+      ? config.enableLttb
+        ? downsampleLTTB(validOverlayFull, config.lttbThreshold)
+        : validOverlayFull
+      : []
+
+  const comparison =
+    alignedOverlay.length > 0 ? computeComparisonMetrics(alignedPrimary, alignedOverlay) : null
 
   const processTimeMs = Number((performance.now() - t0).toFixed(2))
   const originalCount = rawPointsFull.length
@@ -328,12 +401,15 @@ export function runSignalPipeline(
 
   return {
     channel: config.channel,
+    overlayChannel: config.overlayChannel,
     originalCount,
     renderedCount,
     compressionRatio,
     processTimeMs,
     rawPoints,
     smoothedPoints,
+    overlayPoints,
+    comparison,
     anomalies,
     stats,
     spectrum,
